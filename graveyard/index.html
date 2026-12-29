@@ -1,29 +1,162 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>烂尾项目纪念馆</title>
+<title>烂尾项目纪念馆 · 我的游乐场</title>
 <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="topbar"><span class="logo">🎡</span><b>我的游乐场</b>
+<nav><a href="../">首页</a><a href="../pet/">宠物</a><a href="../capsule/">胶囊</a><a href="../recap/">年终卡</a><a href="../spring/">春节</a></nav>
+</header>
 <main>
-<a href="../">← 返回</a>
-<h1>烂尾项目纪念馆</h1>
-<p>在 graves.json 里添加项目。填了 repo(用户名/仓库名)的,只要在"去世日期"之后又有推送,就会自动复活。</p>
+<a class="back" href="../">← 返回首页</a>
+<h1>🪦 烂尾项目纪念馆</h1>
+<p class="sub">在 graves.json 里添加项目。填了 repo（用户名/仓库名）的，只要在「去世日期」之后又有推送，就会自动复活。</p>
+
+<input id="q" type="search" placeholder="🔍 搜项目名或死因…">
+<div id="filters">
+  <button class="pill on" data-f="all">全部</button>
+  <button class="pill" data-f="dead">🪦 已烂尾</button>
+  <button class="pill" data-f="alive">🌱 已复活</button>
+</div>
+<p class="muted" id="stats"></p>
+
+<h2>🎯 小游戏：猜它活了几天</h2>
+<div class="card gamebox">
+  <p class="muted" style="margin-top:0">随机抽一个项目，只告诉你出生日期和死因——猜它存活了多少天。答对得分，连对有加成。</p>
+  <div id="quizbody"><p class="muted">题目加载中…</p></div>
+  <div class="hud">
+    <span class="stat">得分 <b id="qscore">0</b></span>
+    <span class="stat combo">连对 <b id="qstreak">×0</b></span>
+    <span class="stat">🏆 最高连对 <b id="qbest">0</b></span>
+    <span class="stat">答对 <b id="qright">0/0</b></span>
+  </div>
+  <p class="muted" id="qmsg">成绩存在本机浏览器里。</p>
+</div>
+
 <div id="list">加载中…</div>
 </main>
+<footer>我的游乐场 · 烂尾项目纪念馆</footer>
 <script>
-const list = document.getElementById('list');
-const el = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
-fetch('graves.json').then(r => r.json()).then(graves => {
-  list.textContent = '';
-  for (const g of graves) {
-    const card = el('div', '', list); card.className = 'card';
-    const title = el('h3', '🪦 ' + g.name, card);
-    el('div', `${g.born} — ${g.died}`, card);
-    el('div', '死因:' + g.cause, card);
-    if (g.repo) fetch('https://api.github.com/repos/' + g.repo)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d && d.pushed_at.slice(0, 10) > g.died) title.textContent = '🌱 ' + g.name + '(已复活)'; });
+const list=document.getElementById('list'),q=document.getElementById('q'),stats=document.getElementById('stats');
+let graves=[],filter='all';
+const days=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/864e5));
+function render(){
+  const kw=q.value.trim().toLowerCase();
+  const show=graves.filter(g=>
+    (filter==='all'||(filter==='alive')===!!g.alive)&&
+    (!kw||(g.name+g.cause).toLowerCase().includes(kw)));
+  list.textContent='';
+  if(!show.length){list.innerHTML='<div class="card">没有符合的项目。</div>';}
+  for(const g of show){
+    const card=document.createElement('div');card.className='card';
+    const h=document.createElement('h3');
+    h.textContent=(g.alive?'🌱 ':'🪦 ')+g.name+(g.alive?'（已复活）':'');
+    const meta=document.createElement('div');meta.className='muted';
+    meta.textContent=`${g.born} — ${g.died} · 存活 ${days(g.born,g.died)} 天`;
+    const cause=document.createElement('div');cause.textContent='死因：'+g.cause;
+    card.append(h,meta,cause);
+    if(g.repo){const a=document.createElement('a');a.href='https://github.com/'+g.repo;
+      a.textContent='↗ '+g.repo;a.target='_blank';a.rel='noopener';card.append(a);}
+    list.append(card);
   }
-}).catch(() => list.textContent = '读取失败:请通过 GitHub Pages 或本地服务器打开,并检查 graves.json 格式。');
+  const alive=graves.filter(g=>g.alive).length;
+  stats.textContent=`共 ${graves.length} 个项目 · 已复活 ${alive} · 烂尾率 ${graves.length?Math.round((graves.length-alive)/graves.length*100):0}%`;
+}
+q.oninput=render;
+document.querySelectorAll('#filters .pill').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#filters .pill').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');filter=b.dataset.f;render();});
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// 项目太少时混入的示例题（不写进 graves.json，只用于出题）
+const CLASSICS=[
+  {name:'示例·健身 App',born:'2026-01-05',died:'2026-01-19',cause:'买了域名就当已经上线',repo:''},
+  {name:'示例·背单词神器',born:'2026-02-01',died:'2026-05-17',cause:'词库导了一半，剩下的靠缘分',repo:''},
+  {name:'示例·个人博客',born:'2025-11-02',died:'2026-08-23',cause:'写了三篇「如何搭建博客」后停更',repo:''},
+  {name:'示例·待办清单',born:'2026-06-10',died:'2026-06-12',cause:'选了两天配色，功能一行没写',repo:''},
+  {name:'示例·聊天机器人',born:'2026-03-15',died:'2026-09-30',cause:'调通接口那天热情用完了',repo:''},
+];
+const quiz={pool:[],order:[],idx:0,score:0,streak:0,right:0,total:0,locked:false,
+            bestStreak:store.get('pg3:grave-best-streak',0),bestScore:store.get('pg3:grave-best-score',0)};
+const $q=id=>document.getElementById(id);
+function quizHud(){
+  $q('qscore').textContent=quiz.score;
+  $q('qstreak').textContent='×'+quiz.streak;
+  $q('qbest').textContent=quiz.bestStreak;
+  $q('qright').textContent=quiz.right+'/'+quiz.total;
+}
+function makeOptions(trueDays){
+  const opts=new Set([trueDays]);
+  const factors=[0.35,0.55,0.75,1.45,1.9,2.6,3.4].sort(()=>Math.random()-0.5);
+  for(const f of factors){
+    if(opts.size>=4)break;
+    const v=Math.max(1,Math.round(trueDays*f));
+    if(v!==trueDays)opts.add(v);
+  }
+  let guard=0;
+  while(opts.size<4&&guard++<50)opts.add(Math.max(1,trueDays+Math.round((Math.random()-0.5)*60)||1));
+  return [...opts].sort(()=>Math.random()-0.5);
+}
+function nextQuestion(){
+  if(!quiz.pool.length)return;
+  if(quiz.idx>=quiz.order.length){
+    quiz.order=quiz.pool.map((_,i)=>i).sort(()=>Math.random()-0.5);quiz.idx=0;
+  }
+  const g=quiz.pool[quiz.order[quiz.idx++]];
+  const trueDays=days(g.born,g.died);
+  quiz.locked=false;
+  const body=$q('quizbody');body.textContent='';
+  const h=document.createElement('h3');h.textContent='🪦 '+g.name;
+  const meta=document.createElement('p');meta.className='muted';
+  meta.textContent=`出生：${g.born} · 死因：${g.cause}`;
+  const ask=document.createElement('p');ask.textContent='它存活了多少天？';
+  const box=document.createElement('div');box.className='choices';
+  for(const v of makeOptions(trueDays)){
+    const b=document.createElement('button');b.type='button';b.textContent=v+' 天';
+    b.onclick=()=>{
+      if(quiz.locked)return;quiz.locked=true;quiz.total++;
+      const ok=v===trueDays;
+      [...box.children].forEach(x=>{
+        x.disabled=true;
+        if(parseInt(x.textContent)===trueDays)x.classList.add('right');
+        else if(x===b)x.classList.add('wrong');
+      });
+      if(ok){quiz.right++;quiz.streak++;
+        const pts=100+(quiz.streak-1)*20;quiz.score+=pts;
+        quiz.bestStreak=Math.max(quiz.bestStreak,quiz.streak);
+        quiz.bestScore=Math.max(quiz.bestScore,quiz.score);
+        store.set('pg3:grave-best-streak',quiz.bestStreak);
+        store.set('pg3:grave-best-score',quiz.bestScore);
+        $q('qmsg').textContent=`✅ 答对了，+${pts} 分！它 ${g.died} 去世，存活 ${trueDays} 天。`;
+      }else{quiz.streak=0;
+        $q('qmsg').textContent=`❌ 猜的是 ${v} 天。它 ${g.died} 去世，实际存活 ${trueDays} 天。`;
+      }
+      quizHud();
+      const next=document.createElement('button');next.type='button';next.textContent='下一题 →';
+      next.onclick=nextQuestion;body.append(next);
+    };
+    box.append(b);
+  }
+  body.append(h,meta,ask,box);
+  quizHud();
+}
+function startQuiz(){
+  quiz.pool=graves.length>=6?graves.slice():graves.concat(CLASSICS);
+  quiz.order=[];quiz.idx=0;
+  if(graves.length<6)$q('qmsg').textContent='墓碑还少，混了几道示例题一起猜。成绩存在本机浏览器里。';
+  nextQuestion();
+}
+fetch('graves.json').then(r=>r.json()).then(async data=>{
+  graves=data;render();startQuiz();
+  await Promise.all(graves.filter(g=>g.repo).map(g=>
+    fetch('https://api.github.com/repos/'+g.repo).then(r=>r.ok?r.json():null)
+      .then(d=>{if(d&&d.pushed_at.slice(0,10)>g.died)g.alive=true;}).catch(()=>{})));
+  render();
+}).catch(()=>{list.textContent='读取失败：请通过 GitHub Pages 或本地服务器打开，并检查 graves.json 格式。';
+  graves=[];startQuiz();});
 </script>
+</body>
 </html>
