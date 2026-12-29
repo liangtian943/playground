@@ -6,7 +6,9 @@
 <title>羊年春节 · 我的游乐场</title>
 <link rel="stylesheet" href="../style.css">
 <style>
-body{background:radial-gradient(900px 500px at 50% -10%,#a31621 0%,#5c0a10 60%)}
+body{background:#6d0f16}
+.topbar nav a{border-color:rgba(255,226,154,.45);color:#ffe29a;background:rgba(0,0,0,.18)}
+.topbar nav a:hover{border-color:#ffe29a}
 canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .couplet{display:flex;justify-content:space-between;margin:20px 24px}
 .v{writing-mode:vertical-rl;background:#d92b2b;color:#ffe29a;font:bold clamp(20px,6vw,28px) serif;padding:14px 8px;letter-spacing:6px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
@@ -39,21 +41,6 @@ button.ghost{color:#ffe29a;border-color:#ffe29a}
 <button class="ghost" id="show">🎇 连放十秒</button>
 <p id="sign"></p>
 <button class="ghost" id="draw">🧧 抽一支新年签</button>
-
-<h2>🧧 小游戏：接福字</h2>
-<div class="card gamebox" style="background:rgba(0,0,0,.28);border-color:#8f1d26">
-  <p class="muted" style="margin-top:0;color:#ffd9a0">滑动手指 / 移动鼠标挪动红包，30 秒内接住掉下来的福字。金福 +50，躲开爆竹 🧨，漏接福字连击清零。</p>
-  <canvas class="game-canvas" id="game" style="background:linear-gradient(180deg,#7d101c,#4a060d);border-color:#8f1d26" aria-label="接福字小游戏画布"></canvas>
-  <div class="hud">
-    <span class="stat">得分 <b id="gscore">0</b></span>
-    <span class="stat combo">连击 <b id="gcombo">×0</b></span>
-    <span class="stat">⏱ <b id="gtime">30</b></span>
-    <span class="stat">🏆 最高 <b id="gbest">0</b></span>
-  </div>
-  <div class="progress-wrap"><i id="gtimebar" style="width:100%"></i></div>
-  <button id="gstart">▶ 开始接福（30 秒）</button>
-  <p class="muted" id="gmsg" style="color:#ffd9a0">成绩存在本机浏览器里。</p>
-</div>
 
 <input id="il" placeholder="上联" maxlength="11">
 <input id="ir" placeholder="下联" maxlength="11">
@@ -116,131 +103,9 @@ function tick(){
   $('ch').textContent=Math.floor(s/3600)%24;
   $('cm').textContent=Math.floor(s/60)%60;
   $('cs').textContent=s%60;
-  $('count').textContent='距 2027 羊年春节（2 月 6 日）';
+  $('count').textContent=`距 2027 羊年春节（2 月 6 日）还有 ${Math.ceil(s/86400)} 天`;
 }
 tick();setInterval(tick,1000);
-// ---- 每日一签存档 + 接福字小游戏 ----
-(function(){
-  const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
-               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-  const today=new Date().toLocaleDateString('sv-SE');
-  const saved=store.get('pg3:spring-sign',null);
-  if(saved&&saved.date===today&&saved.sign)
-    $('sign').textContent='🧧 今日已抽：'+saved.sign+'（想换一支可以再抽）';
-  $('draw').addEventListener('click',()=>{
-    const text=$('sign').textContent.replace(/^🧧\s*/,'');
-    store.set('pg3:spring-sign',{date:today,sign:text});
-  });
-  const cv2=$('game'),g=cv2.getContext('2d');
-  let W=0,H=0,best=store.get('pg3:spring-best',0),plays=store.get('pg3:spring-plays',0);
-  const game={state:'idle',score:0,combo:0,bestCombo:0,caught:0,time:30,items:[],floats:[],spawn:0,x:0,target:0};
-  function resize(){
-    const dpr=Math.min(devicePixelRatio||1,2),r=cv2.getBoundingClientRect();
-    W=r.width;H=r.height;cv2.width=W*dpr;cv2.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
-    if(!game.x)game.x=game.target=W/2;
-  }
-  resize();addEventListener('resize',resize);
-  $('gbest').textContent=best;
-  const mult=()=>Math.min(5,1+Math.floor(game.combo/5));
-  function hud(){
-    $('gscore').textContent=game.score;
-    $('gcombo').textContent='×'+game.combo+(mult()>1?'（得分 ×'+mult()+'）':'');
-    $('gtime').textContent=Math.ceil(game.time);
-    $('gtimebar').style.width=Math.max(0,game.time/30*100)+'%';
-  }
-  function start(){
-    Object.assign(game,{state:'playing',score:0,combo:0,bestCombo:0,caught:0,time:30,items:[],floats:[],spawn:0});
-    game.x=game.target=W/2;$('gstart').textContent='↻ 重新开始';
-    $('gmsg').textContent='接住福字，躲开爆竹！';hud();
-  }
-  function end(){
-    game.state='over';plays++;store.set('pg3:spring-plays',plays);
-    const isBest=game.score>best;
-    if(isBest){best=game.score;store.set('pg3:spring-best',best);$('gbest').textContent=best;}
-    $('gmsg').textContent=`本局 ${game.score} 分 · 接住 ${game.caught} 个福 · 最高连击 ×${game.bestCombo}`+
-      (isBest?' · 🎉 新纪录！':` · 历史最高 ${best} 分 · 已玩 ${plays} 局`);
-    $('gstart').textContent='▶ 再来一局';
-    boom();boom();boom();
-  }
-  function spawn(){
-    const roll=Math.random(),type=roll<0.13?'gold':roll<0.28?'cracker':'fu';
-    const speedUp=1+(30-game.time)/30*0.9;
-    game.items.push({x:28+Math.random()*(W-56),y:-28,type,vy:(2+Math.random()*1.5)*speedUp,rot:(Math.random()-0.5)*0.6});
-  }
-  function drawFu(x,y,gold,rot){
-    g.save();g.translate(x,y);g.rotate(rot);
-    g.fillStyle=gold?'#ffc766':'#d92b2b';
-    g.beginPath();g.moveTo(0,-21);g.lineTo(21,0);g.lineTo(0,21);g.lineTo(-21,0);g.closePath();g.fill();
-    g.strokeStyle=gold?'#a31621':'#ffe29a';g.lineWidth=2;g.stroke();
-    g.fillStyle=gold?'#a31621':'#ffe29a';
-    g.font='bold 21px serif';g.textAlign='center';g.textBaseline='middle';
-    g.fillText('福',0,1);g.restore();
-  }
-  let last=performance.now();
-  function frame(now){
-    requestAnimationFrame(frame);
-    const dtMs=Math.min(now-last,50),dt=dtMs/16.7;last=now;
-    g.clearRect(0,0,W,H);
-    if(game.state==='playing'){
-      game.time-=dtMs/1000;
-      if(game.time<=0){game.time=0;hud();end();}
-      game.spawn+=dtMs;
-      const interval=Math.max(380,720-(30-game.time)*11);
-      while(game.spawn>=interval){game.spawn-=interval;spawn();}
-      hud();
-    }
-    game.x+=(game.target-game.x)*Math.min(1,dt*0.35);
-    const py=H-46;
-    game.items=game.items.filter(it=>{
-      it.y+=it.vy*dt;
-      const caught=game.state==='playing'&&it.y>py-26&&it.y<py+22&&Math.abs(it.x-game.x)<48;
-      if(caught){
-        if(it.type==='cracker'){game.combo=0;game.score=Math.max(0,game.score-20);
-          game.floats.push({x:it.x,y:py-54,t:'-20 🧨',c:'#ffb3ab',life:46});}
-        else{game.combo++;game.bestCombo=Math.max(game.bestCombo,game.combo);game.caught++;
-          const pts=(it.type==='gold'?50:10)*mult();game.score+=pts;
-          game.floats.push({x:it.x,y:py-54,t:'+'+pts,c:it.type==='gold'?'#ffc766':'#ffe29a',life:46});}
-        hud();return false;
-      }
-      if(it.y>H+32){
-        if(game.state==='playing'&&it.type==='fu'&&game.combo>0){game.combo=0;hud();
-          game.floats.push({x:it.x,y:H-88,t:'漏了，连击清零',c:'#ffd9a0',life:46});}
-        return false;
-      }
-      return true;
-    });
-    for(const it of game.items){
-      if(it.type==='cracker'){g.font='30px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('🧨',it.x,it.y);}
-      else drawFu(it.x,it.y,it.type==='gold',it.rot+Math.sin(now*0.004+it.x)*0.12);
-    }
-    // 红包（玩家）
-    g.save();g.translate(game.x,py);
-    g.fillStyle='#d92b2b';g.strokeStyle='#ffe29a';g.lineWidth=2;
-    g.beginPath();g.rect(-34,-30,68,58);g.fill();g.stroke();
-    g.fillStyle='#ffc766';g.beginPath();g.arc(0,-8,13,0,Math.PI*2);g.fill();
-    g.fillStyle='#a31621';g.font='bold 16px serif';g.textAlign='center';g.textBaseline='middle';
-    g.fillText('福',0,-7);
-    g.fillStyle='#ffe29a';g.font='12px serif';g.fillText('接 福',0,16);
-    g.restore();
-    game.floats=game.floats.filter(f=>f.life>0);
-    for(const f of game.floats){
-      f.y-=0.9*dt;f.life-=dt;g.font='700 16px sans-serif';g.textAlign='center';
-      g.globalAlpha=Math.max(0,Math.min(1,f.life/30));g.fillStyle=f.c;
-      g.fillText(f.t,f.x,f.y);g.globalAlpha=1;
-    }
-    if(game.state==='idle'){
-      g.font='15px sans-serif';g.fillStyle='rgba(255,226,154,.85)';g.textAlign='center';
-      g.fillText('点「开始接福」，滑动挪动红包',W/2,H/2-44);
-    }
-  }
-  requestAnimationFrame(frame);hud();
-  const move=e=>{const r=cv2.getBoundingClientRect();
-    game.target=Math.max(38,Math.min(W-38,e.clientX-r.left));};
-  cv2.addEventListener('pointermove',move);
-  cv2.addEventListener('pointerdown',move);
-  cv2.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-  $('gstart').onclick=start;
-})();
 </script>
 </body>
 </html>
