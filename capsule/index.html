@@ -1,35 +1,146 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>时间胶囊</title>
+<title>时间胶囊 · 我的游乐场</title>
 <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="topbar"><span class="logo">🎡</span><b>我的游乐场</b>
+<nav><a href="../">首页</a><a href="../pet/">宠物</a><a href="../graveyard/">纪念馆</a><a href="../recap/">年终卡</a><a href="../spring/">春节</a></nav>
+</header>
 <main>
-<a href="../">← 返回</a>
-<h1>时间胶囊</h1>
-<p>写给 2027 年末的自己。加密在浏览器里完成,信的内容不会上传。</p>
+<a class="back" href="../">← 返回首页</a>
+<h1>💊 时间胶囊</h1>
+<p class="sub">写给 2027 年末的自己。加密在浏览器里完成，信的内容不会上传。</p>
+
+<div class="card">
+  <p style="text-align:center;margin:4px 0">距开启 <b>2027-12-31</b> 还有</p>
+  <div class="count">
+    <div><b id="cd">–</b><span>天</span></div>
+    <div><b id="ch">–</b><span>时</span></div>
+    <div><b id="cm">–</b><span>分</span></div>
+    <div><b id="cs">–</b><span>秒</span></div>
+  </div>
+  <div class="bar"><i id="waitbar" style="width:0%"></i></div>
+  <p class="muted" id="waittext" style="text-align:center"></p>
+</div>
+
+<h2>🃏 小游戏：胶囊记忆翻牌</h2>
+<div class="card gamebox">
+  <p class="muted" style="margin-top:0">翻开卡片，把 6 对时光碎片两两配对封进胶囊。步数越少、用时越短越好。</p>
+  <div class="flipgrid" id="flipgrid"></div>
+  <div class="hud">
+    <span class="stat">步数 <b id="fmoves">0</b></span>
+    <span class="stat">配对 <b id="fpairs">0/6</b></span>
+    <span class="stat">⏱ <b id="ftime">0</b> 秒</span>
+    <span class="stat">🏆 最佳 <b id="fbest">—</b></span>
+  </div>
+  <button class="ghost" id="frestart">🔀 重新洗牌</button>
+  <p class="muted" id="fmsg">成绩存在本机浏览器里；信的内容不会被保存。</p>
+</div>
+
 <textarea id="letter" rows="8" placeholder="亲爱的未来的我…"></textarea>
-<input id="pass" type="password" placeholder="口令(至少 8 位,建议很长的随机串)">
-<button id="go">封存</button>
+<p class="muted" id="wordcount">0 字</p>
+<input id="pass" type="password" placeholder="口令（至少 8 位，建议很长的随机串）">
+<button id="go">🔒 封存</button>
 <textarea id="out" rows="6" readonly placeholder="密文会出现在这里"></textarea>
+<button class="ghost" id="copy">复制密文</button>
 <ol>
 <li>把密文存进仓库的 <code>capsule/letter.enc</code></li>
-<li>把口令存到仓库 Settings → Secrets and variables → Actions,名字是 <code>CAPSULE_KEY</code></li>
+<li>把口令存到仓库 Settings → Secrets and variables → Actions，名字是 <code>CAPSULE_KEY</code></li>
 </ol>
-<p>注意:到期后信会以明文提交到仓库,公开仓库里所有人都能看到。知道口令的人也能提前解开。</p>
+<p class="muted">注意：到期后信会以明文提交到仓库，公开仓库里所有人都能看到。知道口令的人也能提前解开。</p>
 </main>
+<footer>我的游乐场 · 时间胶囊</footer>
 <script>
-const $ = id => document.getElementById(id);
-const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
-$('go').onclick = async () => {
-  const text = $('letter').value, pass = $('pass').value;
-  if (!text || pass.length < 8) return alert('请写点内容,口令至少 8 位');
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt']);
-  const data = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(text));
-  $('out').value = [b64(salt), b64(iv), b64(data)].join('.');
-  $('letter').value = $('pass').value = '';
+const $=id=>document.getElementById(id);
+const OPEN=new Date('2027-12-31T00:00:00+08:00'),START=new Date('2026-01-01T00:00:00+08:00');
+function tick(){
+  let s=Math.max(0,Math.floor((OPEN-Date.now())/1000));
+  $('cd').textContent=Math.floor(s/86400);
+  $('ch').textContent=Math.floor(s/3600)%24;
+  $('cm').textContent=Math.floor(s/60)%60;
+  $('cs').textContent=s%60;
+  const pct=Math.min(100,Math.max(0,(Date.now()-START)/(OPEN-START)*100));
+  $('waitbar').style.width=pct+'%';
+  $('waittext').textContent=s>0?`等待进度 ${pct.toFixed(1)}%`:'胶囊已到开启时间。';
+}
+tick();setInterval(tick,1000);
+$('letter').oninput=()=>$('wordcount').textContent=$('letter').value.length+' 字';
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+$('go').onclick=async()=>{
+  const text=$('letter').value,pass=$('pass').value;
+  if(!text||pass.length<8)return alert('请写点内容，口令至少 8 位');
+  $('go').textContent='加密中…';
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));
+  $('out').value=[b64(salt),b64(iv),b64(data)].join('.');
+  $('letter').value=$('pass').value='';$('wordcount').textContent='0 字';
+  $('go').textContent='🔒 封存';
+};
+// ---- 胶囊记忆翻牌 ----
+(function(){
+  const $f=id=>document.getElementById(id);
+  const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  const FACES=['💊','✉️','⏳','📸','🎵','🌙'];
+  let open=[],moves=0,pairs=0,startedAt=0,timer=null,lock=false;
+  let best=store.get('pg3:capsule-best',null);
+  const showBest=()=>{$f('fbest').textContent=best?best.moves+' 步 / '+best.seconds+' 秒':'—';};
+  function hud(){
+    $f('fmoves').textContent=moves;$f('fpairs').textContent=pairs+'/6';showBest();
+  }
+  function deal(){
+    open=[];moves=0;pairs=0;startedAt=0;lock=false;
+    clearInterval(timer);$f('ftime').textContent='0';
+    const deck=FACES.concat(FACES).sort(()=>Math.random()-0.5);
+    const grid=$f('flipgrid');grid.textContent='';
+    deck.forEach(face=>{
+      const b=document.createElement('button');
+      b.type='button';b.className='flip';b.dataset.face=face;
+      b.setAttribute('aria-label','翻开一张时光碎片');
+      b.innerHTML='<span class="inner"><span class="face back">💊</span><span class="face front">'+face+'</span></span>';
+      b.onclick=()=>flip(b);
+      grid.append(b);
+    });
+    $f('fmsg').textContent='点任意一张卡片开始计时。';
+    hud();
+  }
+  function flip(b){
+    if(lock||b.classList.contains('open')||b.classList.contains('done'))return;
+    if(!startedAt){startedAt=Date.now();
+      timer=setInterval(()=>{$f('ftime').textContent=Math.floor((Date.now()-startedAt)/1000);},250);}
+    b.classList.add('open');open.push(b);
+    if(open.length<2)return;
+    moves++;lock=true;hud();
+    const[a,c]=open;open=[];
+    if(a.dataset.face===c.dataset.face){
+      setTimeout(()=>{a.classList.add('done');c.classList.add('done');pairs++;lock=false;hud();
+        if(pairs===6)win();},380);
+    }else{
+      setTimeout(()=>{a.classList.remove('open');c.classList.remove('open');lock=false;},750);
+    }
+  }
+  function win(){
+    clearInterval(timer);
+    const seconds=Math.max(1,Math.round((Date.now()-startedAt)/1000));
+    $f('ftime').textContent=seconds;
+    const isBest=!best||moves<best.moves||(moves===best.moves&&seconds<best.seconds);
+    if(isBest){best={moves,seconds};store.set('pg3:capsule-best',best);}
+    $f('fmsg').textContent=`🎉 全部封进胶囊！${moves} 步 · ${seconds} 秒`+(isBest?' · 新纪录！':` · 最佳 ${best.moves} 步 / ${best.seconds} 秒`);
+    hud();
+  }
+  $f('frestart').onclick=deal;
+  deal();
+})();
+$('copy').onclick=()=>{
+  if(!$('out').value)return alert('先封存，密文出来再复制');
+  navigator.clipboard.writeText($('out').value).then(()=>alert('已复制'),()=>{$('out').select();});
 };
 </script>
+</body>
 </html>
