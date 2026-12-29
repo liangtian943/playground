@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>烂尾项目纪念馆</title>
+<link rel="stylesheet" href="../style.css">
+<main>
+<a href="../">← 返回</a>
+<h1>烂尾项目纪念馆</h1>
+<p>在 graves.json 里添加项目。填了 repo(用户名/仓库名)的,只要在"去世日期"之后又有推送,就会自动复活。</p>
+<div id="list">加载中…</div>
+</main>
+<script>
+const list = document.getElementById('list');
+const el = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
+fetch('graves.json').then(r => r.json()).then(graves => {
+  list.textContent = '';
+  for (const g of graves) {
+    const card = el('div', '', list); card.className = 'card';
+    const title = el('h3', '🪦 ' + g.name, card);
+    el('div', `${g.born} — ${g.died}`, card);
+    el('div', '死因:' + g.cause, card);
+    if (g.repo) fetch('https://api.github.com/repos/' + g.repo)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d && d.pushed_at.slice(0, 10) > g.died) title.textContent = '🌱 ' + g.name + '(已复活)'; });
+  }
+}).catch(() => list.textContent = '读取失败:请通过 GitHub Pages 或本地服务器打开,并检查 graves.json 格式。');
+</script>
+</html>
