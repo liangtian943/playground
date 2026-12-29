@@ -1,15 +1,106 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的游乐场</title>
+<meta name="description" content="像素宠物、烂尾项目纪念馆、时间胶囊、年终卡片、春节网页——五个小项目。">
 <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><span class="logo">🎡</span><b>我的游乐场</b>
+<nav><a href="pet/">宠物</a><a href="graveyard/">纪念馆</a><a href="capsule/">胶囊</a><a href="recap/">年终卡</a><a href="spring/">春节</a></nav>
+</header>
 <main>
 <h1>我的游乐场</h1>
-<img src="pet/pet.svg" alt="像素宠物">
-<p class="card"><a href="graveyard/">烂尾项目纪念馆</a></p>
-<p class="card"><a href="capsule/">时间胶囊</a></p>
-<p class="card"><a href="recap/">2026 年终卡片</a></p>
-<p class="card"><a href="spring/">羊年春节</a></p>
+<p class="sub">五个小项目，纯静态网页，打开就能玩。</p>
+
+<div class="card gamebox" id="feedcard" style="text-align:center">
+  <img class="floaty" id="petimg" src="pet/pet.svg" alt="像素宠物" width="300">
+  <p class="muted" id="petline">像素宠物靠你推代码喂养，点它试试。</p>
+  <div class="hud" style="justify-content:center">
+    <span class="stat">🍖 已喂 <b id="feedcount">0</b> 口</span>
+    <span class="stat">⭐ 喂食分 <b id="feedscore">0</b></span>
+    <span class="stat combo">🔥 连喂 <b id="feedcombo">×0</b></span>
+  </div>
+  <div class="progress-wrap" title="连喂计时"><i id="combobar" style="width:0%"></i></div>
+  <p class="muted" style="margin:2px 0 8px">2.5 秒内连点不断连击，连击越高每口分越多。<span id="feedtitle"></span></p>
+  <div class="row">
+    <button id="feed">🍖 喂一口</button>
+    <a href="pet/"><button class="ghost" type="button">看宠物状态 →</button></a>
+  </div>
+</div>
+
+<div class="grid">
+  <a class="tile" href="pet/"><span class="ico">🐣</span><b>像素宠物</b><p>推代码就是喂食，14 天里推得越多长得越大。</p></a>
+  <a class="tile" href="graveyard/"><span class="ico">🪦</span><b>烂尾项目纪念馆</b><p>给没做完的项目立个碑，复活了自动长草。</p></a>
+  <a class="tile" href="capsule/"><span class="ico">💊</span><b>时间胶囊</b><p>写给 2027 年末的自己，浏览器里加密封存。</p></a>
+  <a class="tile" href="recap/"><span class="ico">🃏</span><b>2026 年终卡片</b><p>填几个数，生成一张能保存分享的年终卡。</p></a>
+  <a class="tile" href="spring/"><span class="ico">🧨</span><b>羊年春节</b><p>倒计时、写对联、放烟花，链接能分享。</p></a>
+  <div class="tile"><span class="ico">📅</span><b>最近更新</b><p id="updated">v3：五个项目各加一局小游戏，成绩存本机。</p></div>
+</div>
+
+<h2>🏆 小游戏战绩墙</h2>
+<div class="card" id="trophies"><p class="muted">读取本机成绩中…</p></div>
+<p class="muted">成绩只存在你自己的浏览器里（localStorage），换设备不会同步。</p>
 </main>
+<footer>我的游乐场 · 纯静态 · 数据只存在你自己的浏览器和仓库里</footer>
+<script>
+const $=id=>document.getElementById(id);
+const img=$('petimg'),line=$('petline'),card=$('feedcard');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let feeds=+localStorage.getItem('pet-feeds')||0;
+let score=store.get('pg3:home-score',0),bestCombo=store.get('pg3:home-best-combo',0);
+let combo=0,comboDeadline=0;
+const TITLES=[[200,'传奇饲养员'],[80,'金牌铲屎官'],[30,'宠物大厨'],[10,'喂食学徒'],[0,'新手饲养员']];
+const titleOf=n=>TITLES.find(t=>n>=t[0])[1];
+const points=()=>combo>=20?5:combo>=10?3:combo>=5?2:1;
+function render(){
+  line.textContent=feeds?`已在本机喂过 ${feeds} 口（真喂食靠推代码）。`:'像素宠物靠你推代码喂养，点它试试。';
+  $('feedcount').textContent=feeds;
+  $('feedscore').textContent=score;
+  $('feedcombo').textContent='×'+combo+(bestCombo?'（最高 ×'+bestCombo+'）':'');
+  $('feedtitle').innerHTML=' 当前称号<span class="title-badge">'+titleOf(feeds)+'</span>';
+}
+function floater(text){
+  const el=document.createElement('span');el.className='float-plus';el.textContent=text;
+  el.style.left=(38+Math.random()*24)+'%';el.style.top='34%';
+  card.append(el);setTimeout(()=>el.remove(),920);
+}
+function feed(){
+  const now=Date.now();
+  combo=now<comboDeadline?combo+1:1;
+  comboDeadline=now+2500;
+  bestCombo=Math.max(bestCombo,combo);
+  feeds++;const pts=points();score+=pts;
+  localStorage.setItem('pet-feeds',feeds);
+  store.set('pg3:home-score',score);store.set('pg3:home-best-combo',bestCombo);
+  img.classList.remove('pop');void img.offsetWidth;img.classList.add('pop');
+  floater((combo>1&&combo%10===0)?`🔥 连喂 ×${combo}！`:'+'+pts+' 🍖');
+  render();
+}
+$('feed').onclick=feed;
+img.onclick=feed;
+setInterval(()=>{
+  const left=Math.max(0,comboDeadline-Date.now());
+  $('combobar').style.width=(combo?left/2500*100:0)+'%';
+  if(combo&&left===0){combo=0;render();}
+},80);
+render();
+// 战绩墙：汇总各页小游戏的本机最佳成绩
+const ROWS=[
+  ['🍖 首页喂食','pg3:home-score',v=>v+' 分','./'],
+  ['🦴 宠物接骨头','pg3:pet-best',v=>v+' 分','pet/'],
+  ['🪦 猜存活天数 · 最高连对','pg3:grave-best-streak',v=>'连对 '+v+' 题','graveyard/'],
+  ['💊 胶囊记忆翻牌 · 最少步数','pg3:capsule-best',v=>v.moves+' 步 / '+v.seconds+' 秒','capsule/'],
+  ['🎰 年终幸运老虎机','pg3:recap-luck-best',v=>'幸运值 '+v,'recap/'],
+  ['🧧 春节接福字','pg3:spring-best',v=>v+' 分','spring/'],
+];
+$('trophies').innerHTML=ROWS.map(([name,key,fmt,href])=>{
+  const v=store.get(key,null);
+  return `<div class="trophy"><a href="${href}">${name}</a><span>${v===null||v===0?'<span class="muted">还没玩，去试试 →</span>':'<b>'+fmt(v)+'</b>'}</span></div>`;
+}).join('');
+</script>
+</body>
 </html>
