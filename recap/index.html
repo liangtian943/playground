@@ -1,49 +1,142 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2026 年终卡片</title>
+<title>2026 年终卡片 · 我的游乐场</title>
 <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="topbar"><span class="logo">🎡</span><b>我的游乐场</b>
+<nav><a href="../">首页</a><a href="../pet/">宠物</a><a href="../graveyard/">纪念馆</a><a href="../capsule/">胶囊</a><a href="../spring/">春节</a></nav>
+</header>
 <main>
-<a href="../">← 返回</a>
-<h1>2026 年终卡片</h1>
+<a class="back" href="../">← 返回首页</a>
+<h1>🃏 2026 年终卡片</h1>
+<p class="sub">填一填，右边实时生成卡片，保存成图片分享。</p>
+
 <input id="name" placeholder="你的名字" maxlength="12">
-<input id="word" placeholder="年度关键词,如:折腾" maxlength="6">
+<input id="word" placeholder="年度关键词，如：折腾" maxlength="6">
 <input id="a" placeholder="最得意的一件事" maxlength="30">
 <input id="b" placeholder="最大的遗憾" maxlength="30">
 <input id="c" placeholder="2027 想做的事" maxlength="30">
-<canvas id="cv" width="900" height="1200"></canvas>
+
+<h2>🎰 小游戏：年度幸运老虎机</h2>
+<div class="card gamebox" style="text-align:center">
+  <p class="muted" style="margin-top:0">拉一下，摇出你的年度幸运值和关键词建议。三连相同直接爆棚。</p>
+  <div class="reels"><div class="reel" id="reel0">🍀</div><div class="reel" id="reel1">⭐</div><div class="reel" id="reel2">🏆</div></div>
+  <div class="hud" style="justify-content:center">
+    <span class="stat">🍀 本次幸运值 <b id="lucknow">—</b></span>
+    <span class="stat">🏆 历史最高 <b id="luckbest">—</b></span>
+    <span class="stat">已摇 <b id="luckspins">0</b> 次</span>
+  </div>
+  <button id="spin">🎰 拉杆开摇</button>
+  <button class="ghost" id="applyword" hidden>把建议关键词填进卡片</button>
+  <p class="muted" id="luckmsg">成绩存在本机浏览器里，填的内容也会自动存草稿。</p>
+</div>
+
+<h2>年度数据（0–100，画进卡片）</h2>
+<div class="card" id="sliders"></div>
+
+<canvas id="cv" width="900" height="1200" hidden></canvas>
+<img id="png" alt="年终卡片" style="border-radius:16px">
 <button id="save">保存图片</button>
-<p>手机上如果按钮没反应,长按图片保存。</p>
-<img id="png" alt="年终卡片">
+<p class="muted">手机上如果按钮没反应，长按图片保存。</p>
 </main>
+<footer>我的游乐场 · 2026 年终卡片</footer>
 <script>
-const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
-cv.hidden = true;
-function wrap(text, x, y, max) {
-  let line = '';
-  for (const ch of text) {
-    if (g.measureText(line + ch).width > max) { g.fillText(line, x, y); line = ch; y += 56; } else line += ch;
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+const DIMS=[['努力','d1',70],['快乐','d2',65],['健康','d3',60],['社交','d4',50],['钱包','d5',45]];
+const box=$('sliders');
+for(const[label,id,v]of DIMS){
+  const row=document.createElement('div');
+  row.innerHTML=`<label class="muted">${label} <b id="${id}v">${v}</b></label>
+    <input type="range" id="${id}" min="0" max="100" value="${v}">`;
+  box.append(row);
+}
+function wrap(text,x,y,max){
+  let line='';
+  for(const ch of text){
+    if(g.measureText(line+ch).width>max){g.fillText(line,x,y);line=ch;y+=52;}else line+=ch;
   }
-  g.fillText(line, x, y);
+  g.fillText(line,x,y);return y;
 }
-function draw() {
-  const grad = g.createLinearGradient(0, 0, 900, 1200);
-  grad.addColorStop(0, '#2b1f4a'); grad.addColorStop(1, '#a33b4f');
-  g.fillStyle = grad; g.fillRect(0, 0, 900, 1200);
-  g.fillStyle = '#fff8ec'; g.textAlign = 'center';
-  g.font = '40px sans-serif'; g.fillText(($('name').value || '我') + ' 的 2026', 450, 110);
-  g.font = 'bold 130px serif'; g.fillStyle = '#ffc766'; g.fillText($('word').value || '关键词', 450, 320);
-  g.textAlign = 'left';
-  [['最得意的事', 'a'], ['最大的遗憾', 'b'], ['2027 想做', 'c']].forEach(([label, id], i) => {
-    const y = 470 + i * 220;
-    g.fillStyle = '#ffc766'; g.font = '32px sans-serif'; g.fillText(label, 90, y);
-    g.fillStyle = '#fff8ec'; g.font = '44px sans-serif'; wrap($(id).value || '……', 90, y + 70, 720);
+function draw(){
+  const grad=g.createLinearGradient(0,0,900,1200);
+  grad.addColorStop(0,'#2b1f4a');grad.addColorStop(1,'#a33b4f');
+  g.fillStyle=grad;g.fillRect(0,0,900,1200);
+  g.strokeStyle='rgba(255,199,102,.5)';g.lineWidth=3;g.strokeRect(36,36,828,1128);
+  g.fillStyle='#fff8ec';g.textAlign='center';
+  g.font='40px sans-serif';g.fillText(($('name').value||'我')+' 的 2026',450,110);
+  g.font='bold 130px serif';g.fillStyle='#ffc766';g.fillText($('word').value||'关键词',450,300);
+  g.textAlign='left';
+  [['最得意的事','a'],['最大的遗憾','b'],['2027 想做','c']].forEach(([label,id],i)=>{
+    const y=430+i*170;
+    g.fillStyle='#ffc766';g.font='32px sans-serif';g.fillText(label,90,y);
+    g.fillStyle='#fff8ec';g.font='42px sans-serif';wrap($(id).value||'……',90,y+62,720);
   });
-  $('png').src = cv.toDataURL('image/png');
+  // 数据条
+  let y=950;g.font='30px sans-serif';
+  for(const[label,id]of DIMS){
+    const v=+$(''+id).value;$(id+'v').textContent=v;
+    g.fillStyle='#fff8ec';g.fillText(label,90,y);
+    g.fillStyle='rgba(255,248,236,.25)';g.fillRect(200,y-24,520,20);
+    g.fillStyle='#ffc766';g.fillRect(200,y-24,520*v/100,20);
+    g.fillStyle='#fff8ec';g.fillText(v,740,y);
+    y+=48;
+  }
+  $('png').src=cv.toDataURL('image/png');
 }
-document.querySelectorAll('input').forEach(i => i.oninput = draw);
-$('save').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL(); a.download = '2026.png'; a.click(); };
+document.querySelectorAll('input').forEach(i=>i.oninput=draw);
+$('save').onclick=()=>{const a=document.createElement('a');a.href=cv.toDataURL();a.download='2026.png';a.click();};
 draw();
+// ---- 表单草稿存档（本机）+ 幸运老虎机 ----
+(function(){
+  const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  const FIELDS=['name','word','a','b','c','d1','d2','d3','d4','d5'];
+  const draft=store.get('pg3:recap-form',null);
+  if(draft){FIELDS.forEach(id=>{if(draft[id]!==undefined)$(id).value=draft[id];});
+    $('name').dispatchEvent(new Event('input'));}
+  FIELDS.forEach(id=>$(id).addEventListener('input',()=>{
+    const data={};FIELDS.forEach(f=>data[f]=$(f).value);store.set('pg3:recap-form',data);
+  }));
+  const SYMBOLS=['🍀','⭐','💰','❤️','🏆','🎯','📚','🚀'];
+  const WORDS={'🍀':'好运','⭐':'闪耀','💰':'暴富','❤️':'被爱','🏆':'夺冠','🎯':'命中','📚':'上岸','🚀':'起飞'};
+  let best=store.get('pg3:recap-luck-best',0),spins=store.get('pg3:recap-luck-spins',0),suggested='';
+  const show=()=>{$('luckbest').textContent=best||'—';$('luckspins').textContent=spins;};
+  show();
+  $('spin').onclick=()=>{
+    const reels=[$('reel0'),$('reel1'),$('reel2')];
+    reels.forEach(r=>r.classList.add('spinning'));
+    $('spin').disabled=true;$('applyword').hidden=true;
+    const final=reels.map(()=>SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)]);
+    let ticks=0;
+    const iv=setInterval(()=>{
+      reels.forEach((r,i)=>{if(ticks<5+i*4)r.textContent=SYMBOLS[Math.floor(Math.random()*SYMBOLS.length)];
+        else{r.textContent=final[i];r.classList.remove('spinning');}});
+      if(++ticks>=14){
+        clearInterval(iv);$('spin').disabled=false;spins++;
+        const same=final[0]===final[1]&&final[1]===final[2];
+        const pair=final[0]===final[1]||final[1]===final[2]||final[0]===final[2];
+        const luck=same?90+Math.floor(Math.random()*11):pair?60+Math.floor(Math.random()*26):20+Math.floor(Math.random()*40);
+        suggested=WORDS[final[1]];
+        const isBest=luck>best;if(isBest)best=luck;
+        store.set('pg3:recap-luck-best',best);store.set('pg3:recap-luck-spins',spins);
+        $('lucknow').textContent=luck;show();
+        $('luckmsg').textContent=(same?'🎉 三连相同，幸运爆棚！':pair?'✨ 有一对，好运在线。':'🍃 平平淡淡也是福。')+
+          ` 幸运值 ${luck}，建议年度关键词：「${suggested}」`+(isBest?' · 新纪录！':'');
+        $('applyword').hidden=false;
+        $('applyword').textContent='把「'+suggested+'」填进年度关键词';
+      }
+    },90);
+  };
+  $('applyword').onclick=()=>{
+    $('word').value=suggested;
+    $('word').dispatchEvent(new Event('input'));
+    $('luckmsg').textContent='已填进卡片，往下看预览，满意就保存图片。';
+  };
+})();
 </script>
+</body>
 </html>
