@@ -27,23 +27,10 @@
   <p class="muted" id="waittext" style="text-align:center"></p>
 </div>
 
-<h2>🃏 小游戏：胶囊记忆翻牌</h2>
-<div class="card gamebox">
-  <p class="muted" style="margin-top:0">翻开卡片，把 6 对时光碎片两两配对封进胶囊。步数越少、用时越短越好。</p>
-  <div class="flipgrid" id="flipgrid"></div>
-  <div class="hud">
-    <span class="stat">步数 <b id="fmoves">0</b></span>
-    <span class="stat">配对 <b id="fpairs">0/6</b></span>
-    <span class="stat">⏱ <b id="ftime">0</b> 秒</span>
-    <span class="stat">🏆 最佳 <b id="fbest">—</b></span>
-  </div>
-  <button class="ghost" id="frestart">🔀 重新洗牌</button>
-  <p class="muted" id="fmsg">成绩存在本机浏览器里；信的内容不会被保存。</p>
-</div>
-
 <textarea id="letter" rows="8" placeholder="亲爱的未来的我…"></textarea>
 <p class="muted" id="wordcount">0 字</p>
 <input id="pass" type="password" placeholder="口令（至少 8 位，建议很长的随机串）">
+<p class="muted" id="passhint"></p>
 <button id="go">🔒 封存</button>
 <textarea id="out" rows="6" readonly placeholder="密文会出现在这里"></textarea>
 <button class="ghost" id="copy">复制密文</button>
@@ -69,6 +56,8 @@ function tick(){
 }
 tick();setInterval(tick,1000);
 $('letter').oninput=()=>$('wordcount').textContent=$('letter').value.length+' 字';
+$('pass').oninput=()=>{const n=$('pass').value.length;
+  $('passhint').textContent=!n?'':n<8?`口令还差 ${8-n} 位`:'口令长度够了，越长越难猜，记得自己存好。';};
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 $('go').onclick=async()=>{
   const text=$('letter').value,pass=$('pass').value;
@@ -79,67 +68,14 @@ $('go').onclick=async()=>{
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));
   $('out').value=[b64(salt),b64(iv),b64(data)].join('.');
-  $('letter').value=$('pass').value='';$('wordcount').textContent='0 字';
+  $('letter').value=$('pass').value='';$('wordcount').textContent='0 字';$('passhint').textContent='';
   $('go').textContent='🔒 封存';
 };
-// ---- 胶囊记忆翻牌 ----
-(function(){
-  const $f=id=>document.getElementById(id);
-  const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
-               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-  const FACES=['💊','✉️','⏳','📸','🎵','🌙'];
-  let open=[],moves=0,pairs=0,startedAt=0,timer=null,lock=false;
-  let best=store.get('pg3:capsule-best',null);
-  const showBest=()=>{$f('fbest').textContent=best?best.moves+' 步 / '+best.seconds+' 秒':'—';};
-  function hud(){
-    $f('fmoves').textContent=moves;$f('fpairs').textContent=pairs+'/6';showBest();
-  }
-  function deal(){
-    open=[];moves=0;pairs=0;startedAt=0;lock=false;
-    clearInterval(timer);$f('ftime').textContent='0';
-    const deck=FACES.concat(FACES).sort(()=>Math.random()-0.5);
-    const grid=$f('flipgrid');grid.textContent='';
-    deck.forEach(face=>{
-      const b=document.createElement('button');
-      b.type='button';b.className='flip';b.dataset.face=face;
-      b.setAttribute('aria-label','翻开一张时光碎片');
-      b.innerHTML='<span class="inner"><span class="face back">💊</span><span class="face front">'+face+'</span></span>';
-      b.onclick=()=>flip(b);
-      grid.append(b);
-    });
-    $f('fmsg').textContent='点任意一张卡片开始计时。';
-    hud();
-  }
-  function flip(b){
-    if(lock||b.classList.contains('open')||b.classList.contains('done'))return;
-    if(!startedAt){startedAt=Date.now();
-      timer=setInterval(()=>{$f('ftime').textContent=Math.floor((Date.now()-startedAt)/1000);},250);}
-    b.classList.add('open');open.push(b);
-    if(open.length<2)return;
-    moves++;lock=true;hud();
-    const[a,c]=open;open=[];
-    if(a.dataset.face===c.dataset.face){
-      setTimeout(()=>{a.classList.add('done');c.classList.add('done');pairs++;lock=false;hud();
-        if(pairs===6)win();},380);
-    }else{
-      setTimeout(()=>{a.classList.remove('open');c.classList.remove('open');lock=false;},750);
-    }
-  }
-  function win(){
-    clearInterval(timer);
-    const seconds=Math.max(1,Math.round((Date.now()-startedAt)/1000));
-    $f('ftime').textContent=seconds;
-    const isBest=!best||moves<best.moves||(moves===best.moves&&seconds<best.seconds);
-    if(isBest){best={moves,seconds};store.set('pg3:capsule-best',best);}
-    $f('fmsg').textContent=`🎉 全部封进胶囊！${moves} 步 · ${seconds} 秒`+(isBest?' · 新纪录！':` · 最佳 ${best.moves} 步 / ${best.seconds} 秒`);
-    hud();
-  }
-  $f('frestart').onclick=deal;
-  deal();
-})();
 $('copy').onclick=()=>{
   if(!$('out').value)return alert('先封存，密文出来再复制');
-  navigator.clipboard.writeText($('out').value).then(()=>alert('已复制'),()=>{$('out').select();});
+  navigator.clipboard.writeText($('out').value).then(()=>{
+    $('copy').textContent='已复制 ✓';setTimeout(()=>$('copy').textContent='复制密文',1600);
+  },()=>{$('out').select();});
 };
 </script>
 </body>
