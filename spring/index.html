@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>羊年春节</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+body{background:#7d0f14}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.couplet{display:flex;justify-content:space-between;margin:20px 24px}
+.v{writing-mode:vertical-rl;background:#d92b2b;color:#ffe29a;font:bold 28px serif;padding:14px 8px;letter-spacing:6px;border-radius:4px}
+h2,#count{text-align:center;color:#ffe29a}
+#count{font-size:22px}
+</style>
+<main>
+<a href="../">← 返回</a>
+<h2 id="h">三阳开泰</h2>
+<div class="couplet"><div class="v" id="r">瑞羊衔穗报新春</div><div class="v" id="l">骏马踏花辞旧岁</div></div>
+<div id="count"></div>
+<button id="boom">放个烟花</button>
+<input id="il" placeholder="上联" maxlength="11">
+<input id="ir" placeholder="下联" maxlength="11">
+<input id="ih" placeholder="横批" maxlength="4">
+<button id="share">复制分享链接</button>
+</main>
+<canvas id="fx"></canvas>
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+[['l','il'],['r','ir'],['h','ih']].forEach(([out, inp]) => {
+  if (q.get(out)) $(out).textContent = $(inp).value = q.get(out);
+  $(inp).oninput = () => { if ($(inp).value) $(out).textContent = $(inp).value; };
+});
+$('share').onclick = () => {
+  const p = new URLSearchParams({l: $('l').textContent, r: $('r').textContent, h: $('h').textContent});
+  const url = location.href.split('?')[0] + '?' + p;
+  navigator.clipboard.writeText(url).then(() => alert('已复制'), () => prompt('复制这个链接', url));
+};
+
+const cv = $('fx'), g = cv.getContext('2d');
+let parts = [];
+const resize = () => { cv.width = innerWidth; cv.height = innerHeight; };
+resize(); addEventListener('resize', resize);
+function boom() {
+  const x = Math.random() * cv.width, y = Math.random() * cv.height * .6, hue = Math.random() * 360;
+  for (let i = 0; i < 80; i++) {
+    const a = Math.random() * 6.283, s = Math.random() * 4 + 1;
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 70, hue});
+  }
+}
+$('boom').onclick = boom;
+(function frame() {
+  g.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter(p => p.life-- > 0);
+  for (const p of parts) {
+    p.x += p.vx; p.y += p.vy; p.vy += .04;
+    g.fillStyle = `hsla(${p.hue},100%,65%,${p.life / 70})`; g.fillRect(p.x, p.y, 3, 3);
+  }
+  requestAnimationFrame(frame);
+})();
+
+const target = new Date('2027-02-06T00:00:00+08:00');
+let show;
+function tick() {
+  let s = Math.floor((target - Date.now()) / 1000);
+  if (s <= 0) {
+    $('count').textContent = '新年快乐!';
+    if (!show) show = setInterval(boom, 500);
+    return;
+  }
+  $('count').textContent = `距春节 ${Math.floor(s/86400)} 天 ${Math.floor(s/3600)%24} 时 ${Math.floor(s/60)%60} 分 ${s%60} 秒`;
+}
+tick(); setInterval(tick, 1000);
+</script>
+</html>
