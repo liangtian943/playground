@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>时间胶囊</title>
+<link rel="stylesheet" href="../style.css">
+<main>
+<a href="../">← 返回</a>
+<h1>时间胶囊</h1>
+<p>写给 2027 年末的自己。加密在浏览器里完成,信的内容不会上传。</p>
+<textarea id="letter" rows="8" placeholder="亲爱的未来的我…"></textarea>
+<input id="pass" type="password" placeholder="口令(至少 8 位,建议很长的随机串)">
+<button id="go">封存</button>
+<textarea id="out" rows="6" readonly placeholder="密文会出现在这里"></textarea>
+<ol>
+<li>把密文存进仓库的 <code>capsule/letter.enc</code></li>
+<li>把口令存到仓库 Settings → Secrets and variables → Actions,名字是 <code>CAPSULE_KEY</code></li>
+</ol>
+<p>注意:到期后信会以明文提交到仓库,公开仓库里所有人都能看到。知道口令的人也能提前解开。</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+$('go').onclick = async () => {
+  const text = $('letter').value, pass = $('pass').value;
+  if (!text || pass.length < 8) return alert('请写点内容,口令至少 8 位');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt']);
+  const data = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(text));
+  $('out').value = [b64(salt), b64(iv), b64(data)].join('.');
+  $('letter').value = $('pass').value = '';
+};
+</script>
+</html>
