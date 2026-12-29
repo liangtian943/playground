@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 年终卡片</title>
+<link rel="stylesheet" href="../style.css">
+<main>
+<a href="../">← 返回</a>
+<h1>2026 年终卡片</h1>
+<input id="name" placeholder="你的名字" maxlength="12">
+<input id="word" placeholder="年度关键词,如:折腾" maxlength="6">
+<input id="a" placeholder="最得意的一件事" maxlength="30">
+<input id="b" placeholder="最大的遗憾" maxlength="30">
+<input id="c" placeholder="2027 想做的事" maxlength="30">
+<canvas id="cv" width="900" height="1200"></canvas>
+<button id="save">保存图片</button>
+<p>手机上如果按钮没反应,长按图片保存。</p>
+<img id="png" alt="年终卡片">
+</main>
+<script>
+const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
+cv.hidden = true;
+function wrap(text, x, y, max) {
+  let line = '';
+  for (const ch of text) {
+    if (g.measureText(line + ch).width > max) { g.fillText(line, x, y); line = ch; y += 56; } else line += ch;
+  }
+  g.fillText(line, x, y);
+}
+function draw() {
+  const grad = g.createLinearGradient(0, 0, 900, 1200);
+  grad.addColorStop(0, '#2b1f4a'); grad.addColorStop(1, '#a33b4f');
+  g.fillStyle = grad; g.fillRect(0, 0, 900, 1200);
+  g.fillStyle = '#fff8ec'; g.textAlign = 'center';
+  g.font = '40px sans-serif'; g.fillText(($('name').value || '我') + ' 的 2026', 450, 110);
+  g.font = 'bold 130px serif'; g.fillStyle = '#ffc766'; g.fillText($('word').value || '关键词', 450, 320);
+  g.textAlign = 'left';
+  [['最得意的事', 'a'], ['最大的遗憾', 'b'], ['2027 想做', 'c']].forEach(([label, id], i) => {
+    const y = 470 + i * 220;
+    g.fillStyle = '#ffc766'; g.font = '32px sans-serif'; g.fillText(label, 90, y);
+    g.fillStyle = '#fff8ec'; g.font = '44px sans-serif'; wrap($(id).value || '……', 90, y + 70, 720);
+  });
+  $('png').src = cv.toDataURL('image/png');
+}
+document.querySelectorAll('input').forEach(i => i.oninput = draw);
+$('save').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL(); a.download = '2026.png'; a.click(); };
+draw();
+</script>
+</html>
