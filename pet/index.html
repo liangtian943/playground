@@ -21,26 +21,11 @@
   <button id="feed">🍖 喂一口（本机计数）</button>
 </div>
 
-<h2>🦴 小游戏：接骨头</h2>
-<div class="card gamebox">
-  <p class="muted" style="margin-top:0">滑动手指 / 移动鼠标挪动小狗，30 秒内接住掉下来的骨头。金星 +50，躲开炸弹 💣，漏接骨头连击清零。</p>
-  <canvas class="game-canvas" id="game" aria-label="接骨头小游戏画布"></canvas>
-  <div class="hud">
-    <span class="stat">得分 <b id="gscore">0</b></span>
-    <span class="stat combo">连击 <b id="gcombo">×0</b></span>
-    <span class="stat">⏱ <b id="gtime">30</b></span>
-    <span class="stat">🏆 最高 <b id="gbest">0</b></span>
-  </div>
-  <div class="progress-wrap"><i id="gtimebar" style="width:100%"></i></div>
-  <button id="gstart">▶ 开始接骨头（30 秒）</button>
-  <p class="muted" id="gmsg">成绩存在本机浏览器里。</p>
-</div>
-
 <h2>成长规则</h2>
 <div class="card">
-  <p><span class="pill">🥚 蛋</span> 近 14 天推送天数 &lt; 3 天</p>
-  <p><span class="pill">🐥 幼崽</span> 3–7 天</p>
-  <p><span class="pill">🐔 成年</span> 8 天以上</p>
+  <p><span class="pill" data-stage="蛋">🥚 蛋</span> 近 14 天推送天数 &lt; 3 天</p>
+  <p><span class="pill" data-stage="幼崽">🐥 幼崽</span> 3–7 天</p>
+  <p><span class="pill" data-stage="成年">🐔 成年</span> 8 天以上</p>
   <div class="bar"><i id="growbar" style="width:0%"></i></div>
   <p class="muted" id="growtext">成长进度按阶段估算。</p>
 </div>
@@ -68,113 +53,14 @@ document.getElementById('feed').onclick=()=>{feeds++;localStorage.setItem('pet-f
   img.classList.remove('pop');void img.offsetWidth;img.classList.add('pop');say();};
 // 从 pet.svg 文本里读阶段，画成长条
 fetch('pet.svg').then(r=>r.text()).then(t=>{
-  const m=t.match(/(蛋|幼崽|成年)/),n=t.match(/近 14 天有 (\d+) 天/);
-  const days=n?+n[1]:0;
+  const m=t.match(/(蛋|幼崽|成年)/),mood=t.match(/(开心|有点饿|睡着了)/),n=t.match(/近 14 天有 (\d+) 天/);
+  const days=n?+n[1]:0,stage=m?m[1]:'未知';
+  document.querySelectorAll('[data-stage]').forEach(p=>p.classList.toggle('on',p.dataset.stage===stage));
   document.getElementById('growbar').style.width=Math.min(100,days/8*100)+'%';
   document.getElementById('growtext').textContent=
-    `当前阶段：${m?m[1]:'未知'} · 近 14 天推送 ${days} 天`+(days<8?`，再推 ${8-days} 天成年。`:'，已成年。');
+    `当前阶段：${stage} · 心情：${mood?mood[1]:'未知'} · 近 14 天推送 ${days} 天`+
+    (days<3?`，再推 ${3-days} 天进入幼崽。`:days<8?`，再推 ${8-days} 天成年。`:'，已成年。');
 }).catch(()=>{});
-// ---- 接骨头小游戏 ----
-(function(){
-  const cv=document.getElementById('game'),g=cv.getContext('2d');
-  const $=id=>document.getElementById(id);
-  const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
-               set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-  let W=0,H=0,best=store.get('pg3:pet-best',0),plays=store.get('pg3:pet-plays',0);
-  const game={state:'idle',score:0,combo:0,bestCombo:0,caught:0,time:30,items:[],floats:[],spawn:0,x:0,target:0};
-  function resize(){
-    const dpr=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();
-    W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
-    if(!game.x)game.x=game.target=W/2;
-  }
-  resize();addEventListener('resize',resize);
-  $('gbest').textContent=best;
-  const mult=()=>Math.min(5,1+Math.floor(game.combo/5));
-  function hud(){
-    $('gscore').textContent=game.score;
-    $('gcombo').textContent='×'+game.combo+(mult()>1?'（得分 ×'+mult()+'）':'');
-    $('gtime').textContent=Math.ceil(game.time);
-    $('gtimebar').style.width=Math.max(0,game.time/30*100)+'%';
-  }
-  function start(){
-    Object.assign(game,{state:'playing',score:0,combo:0,bestCombo:0,caught:0,time:30,items:[],floats:[],spawn:0});
-    game.x=game.target=W/2;$('gstart').textContent='↻ 重新开始';
-    $('gmsg').textContent='接住骨头，躲开炸弹！';hud();
-  }
-  function end(){
-    game.state='over';plays++;store.set('pg3:pet-plays',plays);
-    const isBest=game.score>best;
-    if(isBest){best=game.score;store.set('pg3:pet-best',best);$('gbest').textContent=best;}
-    $('gmsg').textContent=`本局 ${game.score} 分 · 接住 ${game.caught} 根 · 最高连击 ×${game.bestCombo}`+
-      (isBest?' · 🎉 新纪录！':` · 历史最高 ${best} 分 · 已玩 ${plays} 局`);
-    $('gstart').textContent='▶ 再来一局';
-  }
-  function spawn(){
-    const roll=Math.random(),type=roll<0.12?'star':roll<0.27?'bomb':'bone';
-    const speedUp=1+(30-game.time)/30*0.9;
-    game.items.push({x:26+Math.random()*(W-52),y:-26,type,vy:(2+Math.random()*1.5)*speedUp,rot:Math.random()*6.28});
-  }
-  let last=performance.now();
-  function frame(now){
-    requestAnimationFrame(frame);
-    const dtMs=Math.min(now-last,50),dt=dtMs/16.7;last=now;
-    g.clearRect(0,0,W,H);
-    g.font='20px serif';g.textAlign='center';
-    g.fillStyle='rgba(255,199,102,.14)';
-    for(let i=0;i<7;i++)g.fillText('·',W*(i+0.5)/7,H-14);
-    if(game.state==='playing'){
-      game.time-=dtMs/1000;
-      if(game.time<=0){game.time=0;hud();end();}
-      game.spawn+=dtMs;
-      const interval=Math.max(380,720-(30-game.time)*11);
-      while(game.spawn>=interval){game.spawn-=interval;spawn();}
-      hud();
-    }
-    game.x+=(game.target-game.x)*Math.min(1,dt*0.35);
-    const py=H-44;
-    game.items=game.items.filter(it=>{
-      it.y+=it.vy*dt;it.rot+=0.02*dt;
-      const caught=game.state==='playing'&&it.y>py-30&&it.y<py+18&&Math.abs(it.x-game.x)<46;
-      if(caught){
-        if(it.type==='bomb'){game.combo=0;game.score=Math.max(0,game.score-20);
-          game.floats.push({x:it.x,y:py-52,t:'-20 💣',c:'#ff8f8f',life:46});}
-        else{game.combo++;game.bestCombo=Math.max(game.bestCombo,game.combo);game.caught++;
-          const pts=(it.type==='star'?50:10)*mult();game.score+=pts;
-          game.floats.push({x:it.x,y:py-52,t:'+'+pts,c:it.type==='star'?'#ffc766':'#fff',life:46});}
-        hud();return false;
-      }
-      if(it.y>H+30){
-        if(game.state==='playing'&&it.type==='bone'&&game.combo>0){game.combo=0;hud();
-          game.floats.push({x:it.x,y:H-84,t:'漏了，连击清零',c:'#a79fc0',life:46});}
-        return false;
-      }
-      return true;
-    });
-    for(const it of game.items){
-      g.save();g.translate(it.x,it.y);g.rotate(Math.sin(it.rot)*0.35);
-      g.font='30px serif';g.textBaseline='middle';
-      g.fillText(it.type==='bone'?'🦴':it.type==='star'?'⭐':'💣',0,0);g.restore();
-    }
-    g.font='52px serif';g.textBaseline='middle';
-    g.fillText(game.state==='playing'?'🐶':'🐕',game.x,py);
-    game.floats=game.floats.filter(f=>f.life>0);
-    for(const f of game.floats){
-      f.y-=0.9*dt;f.life-=dt;g.font='700 16px sans-serif';g.globalAlpha=Math.max(0,Math.min(1,f.life/30));
-      g.fillStyle=f.c;g.fillText(f.t,f.x,f.y);g.globalAlpha=1;
-    }
-    if(game.state==='idle'){
-      g.font='15px sans-serif';g.fillStyle='rgba(243,239,230,.75)';
-      g.fillText('点「开始接骨头」，滑动挪动小狗',W/2,H/2-40);
-    }
-  }
-  requestAnimationFrame(frame);hud();
-  const move=e=>{const r=cv.getBoundingClientRect();
-    game.target=Math.max(34,Math.min(W-34,e.clientX-r.left));};
-  cv.addEventListener('pointermove',move);
-  cv.addEventListener('pointerdown',move);
-  cv.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-  $('gstart').onclick=start;
-})();
 </script>
 </body>
 </html>
